@@ -2,8 +2,11 @@ const { app, BrowserWindow, ipcMain, dialog, session, globalShortcut } = require
 const path = require('path');
 const fs = require('fs');
 
+app.commandLine.appendSwitch('lang', 'zh-CN');
+
 const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
 const APP_ICON = path.join(__dirname, 'assets', 'icon.ico');
+const AUTO_LOGIN_MS = 3 * 24 * 60 * 60 * 1000;
 
 let mainWindow;
 
@@ -108,6 +111,23 @@ function saveConfig(config) {
   } catch (e) {
     console.error('Failed to save config:', e);
     return false;
+  }
+}
+
+function isCredentialsExpired(savedAt) {
+  return typeof savedAt === 'number' && Date.now() - savedAt >= AUTO_LOGIN_MS;
+}
+
+async function clearStoredCredentials() {
+  const keytar = require('keytar');
+  const credentials = await keytar.findCredentials('xuanjun-task');
+  for (const cred of credentials) {
+    await keytar.deletePassword('xuanjun-task', cred.account);
+  }
+  const config = loadConfig();
+  if (config && config.credentialsSavedAt) {
+    delete config.credentialsSavedAt;
+    saveConfig(config);
   }
 }
 
@@ -313,6 +333,12 @@ ipcMain.handle('load-server', (event, serverUrl) => {
 
 ipcMain.handle('get-credentials', async () => {
   try {
+    const config = loadConfig() || {};
+    if (isCredentialsExpired(config.credentialsSavedAt)) {
+      await clearStoredCredentials();
+      return null;
+    }
+
     const keytar = require('keytar');
     const credentials = await keytar.findCredentials('xuanjun-task');
     if (credentials && credentials.length > 0) {
@@ -335,6 +361,10 @@ ipcMain.handle('save-credentials', async (event, mobile, password) => {
       await keytar.deletePassword('xuanjun-task', cred.account);
     }
     await keytar.setPassword('xuanjun-task', mobile, password);
+
+    const config = loadConfig() || {};
+    config.credentialsSavedAt = Date.now();
+    saveConfig(config);
     return true;
   } catch (e) {
     console.error('Failed to save credentials:', e);
@@ -344,11 +374,7 @@ ipcMain.handle('save-credentials', async (event, mobile, password) => {
 
 ipcMain.handle('clear-credentials', async () => {
   try {
-    const keytar = require('keytar');
-    const credentials = await keytar.findCredentials('xuanjun-task');
-    for (const cred of credentials) {
-      await keytar.deletePassword('xuanjun-task', cred.account);
-    }
+    await clearStoredCredentials();
     return true;
   } catch (e) {
     console.error('Failed to clear credentials:', e);
