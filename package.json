@@ -1,0 +1,53 @@
+{
+  "name": "xuanjun-client",
+  "version": "1.0.0",
+  "description": "玄钧文化任务系统客户端",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --dir && node scripts/embed-icon.mjs && electron-builder --win nsis --x64 --prepackaged dist/win-unpacked",
+    "build:dir": "electron-builder --dir && node scripts/embed-icon.mjs"
+  },
+  "author": "玄钧文化",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^42.3.2",
+    "electron-builder": "^26.8.1",
+    "rcedit": "^5.0.1"
+  },
+  "dependencies": {
+    "keytar": "^7.9.0"
+  },
+  "build": {
+    "appId": "com.xuanjun.task",
+    "productName": "玄钧任务系统",
+    "icon": "assets/icon.ico",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false,
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "玄钧任务系统"
+    },
+    "electronDownload": {
+      "mirror": "https://npmmirror.com/mirrors/electron/",
+      "cache": "C:\\Users\\sue\\AppData\\Local\\electron\\Cache2"
+    }
+  }
+}

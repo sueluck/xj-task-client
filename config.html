@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>配置服务器 - 玄钧任务系统</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+    }
+    .page-layout { display: flex; width: 100%; min-height: 100vh; }
+    .left-panel {
+      flex: 1;
+      background: linear-gradient(135deg, #4a90e2 0%, #357abd 50%, #1a5fa8 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+      position: relative;
+      overflow: hidden;
+    }
+    .left-panel .brand-title {
+      font-size: 40px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 4px;
+      margin-bottom: 16px;
+      z-index: 1;
+      text-align: center;
+    }
+    .left-panel .brand-subtitle {
+      font-size: 16px;
+      color: rgba(255, 255, 255, 0.75);
+      z-index: 1;
+    }
+    .right-panel {
+      width: 520px;
+      min-width: 480px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 50px;
+      box-shadow: -4px 0 30px rgba(0, 0, 0, 0.08);
+    }
+    .config-card { width: 100%; max-width: 420px; }
+    .card-title { font-size: 26px; font-weight: 700; color: #1a1a2e; margin-bottom: 8px; }
+    .card-subtitle { font-size: 14px; color: #8c9bab; margin-bottom: 32px; }
+    .form-group { margin-bottom: 20px; }
+    .form-label {
+      display: block;
+      font-size: 13px;
+      color: #5a6a7e;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+    .form-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #dde3ec;
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-input:focus {
+      border-color: #4a90e2;
+      box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.15);
+    }
+    .hint { margin-top: 8px; font-size: 12px; color: #aab2c0; }
+    .connect-btn {
+      width: 100%;
+      padding: 15px;
+      margin-top: 8px;
+      background: linear-gradient(135deg, #4a90e2, #357abd);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .connect-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .error-msg { color: #ff4d4f; font-size: 13px; min-height: 20px; margin-top: 12px; }
+    @media (max-width: 900px) {
+      .left-panel { display: none; }
+      .right-panel { width: 100%; min-width: unset; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-layout">
+    <div class="left-panel">
+      <div class="brand-title">成都玄钧文化科技有限公司</div>
+      <div class="brand-subtitle">玄钧文化 · Task Dispatch</div>
+    </div>
+    <div class="right-panel">
+      <div class="config-card">
+        <div class="card-title">连接服务器</div>
+        <div class="card-subtitle" id="pageSubtitle">首次使用，请配置服务器地址</div>
+        <div class="form-group">
+          <label class="form-label" for="serverUrl">服务器地址</label>
+          <input class="form-input" type="text" id="serverUrl" placeholder="例如: http://192.168.1.100:6767">
+          <p class="hint" id="pageHint">请输入公司服务器的 IP 地址和端口</p>
+        </div>
+        <button class="connect-btn" id="connectBtn" onclick="connect()">连接服务器</button>
+        <div class="error-msg" id="errorMsg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const serverInput = document.getElementById('serverUrl');
+    const connectBtn = document.getElementById('connectBtn');
+    const errorMsg = document.getElementById('errorMsg');
+
+    serverInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') connect();
+    });
+
+    async function connect() {
+      const url = serverInput.value.trim();
+      if (!url) {
+        showError('请输入服务器地址');
+        return;
+      }
+
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        showError('地址需要以 http:// 或 https:// 开头');
+        return;
+      }
+
+      connectBtn.disabled = true;
+      connectBtn.textContent = '连接中...';
+      errorMsg.textContent = '';
+
+      try {
+        let testUrl = url.replace(/\/$/, '');
+        if (!testUrl.includes('/xuanjun')) {
+          testUrl += '/xuanjun';
+        }
+        testUrl += '/auth/info';
+
+        const response = await fetch(testUrl, {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
+        });
+
+        if (response.ok || response.status === 401) {
+          await window.electronAPI.loadServer(url);
+        } else {
+          showError('无法连接服务器，请检查地址是否正确');
+          resetButton();
+        }
+      } catch (e) {
+        showError('连接失败: ' + (e.message || '无法访问服务器'));
+        resetButton();
+      }
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+    }
+
+    function resetButton() {
+      connectBtn.disabled = false;
+      connectBtn.textContent = '连接服务器';
+    }
+
+    window.addEventListener('load', () => {
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get('mode') || 'first';
+      const pageSubtitle = document.getElementById('pageSubtitle');
+      const pageHint = document.getElementById('pageHint');
+      const previousUrl = params.get('previousUrl');
+
+      if (previousUrl) {
+        serverInput.value = previousUrl;
+      }
+
+      if (mode === 'unreachable') {
+        pageSubtitle.textContent = '无法连接当前服务器，请检查地址或输入新地址';
+        pageHint.textContent = '服务器 IP 变更或网络异常时，请更新地址后重新连接。快捷键：Ctrl+Shift+S';
+        showError('当前保存的服务器地址无法访问');
+        return;
+      }
+
+      if (mode === 'change') {
+        pageSubtitle.textContent = '请输入新的服务器地址';
+        pageHint.textContent = '修改后将保存新地址。快捷键：Ctrl+Shift+S';
+        return;
+      }
+
+      pageSubtitle.textContent = '首次使用，请配置服务器地址';
+      pageHint.textContent = '请输入公司服务器的 IP 地址和端口';
+    });
+  </script>
+</body>
+</html>
